@@ -563,6 +563,47 @@ textarea.cc-small{min-height:5rem}
 .pc-date{margin:0;font-size:.78rem;opacity:.7}
 .pc-pq{margin:.2rem 0 .35rem;font-weight:600;font-size:.92rem}
 .pc-pa{margin:0;white-space:pre-wrap;font-size:.92rem}
+.cr-actions{display:flex;gap:.5rem;flex-wrap:wrap}
+.cr-two{margin-bottom:1.5rem}
+.cc-row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}
+.cc-row2 .text,.cc-dialog .cc-row3 .text{padding:.5rem .6rem;width:100%}
+.cr-next{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:.15rem}
+.cr-next li.none{opacity:.7}
+.cr-next-item{display:grid;grid-template-columns:7.5rem 1fr;gap:.75rem;align-items:baseline;width:100%;text-align:left;border:0;background:none;padding:.45rem .4rem;border-radius:8px;cursor:pointer;color:#000;font-size:.93rem}
+.cr-next-item:hover{background:#DDF5F3}
+.cr-when{font-size:.82rem;font-weight:600}
+.cr-when.late{color:#9B2C2C}
+.cr-when.today{background:#CAEB8D;border-radius:4px;padding:0 .3rem;justify-self:start}
+.cr-when.nudge{opacity:.7}
+.cr-goal-lbl{display:flex;align-items:center;gap:.5rem;font-size:.85rem}
+.cr-goal-lbl input{width:4.5rem;padding:.3rem .5rem}
+.cr-goal-txt{font-size:1.4rem;font-weight:600;margin:.4rem 0 .6rem}
+.cr-goal-bar{height:12px;background:#EEF2F1;border-radius:999px;overflow:hidden}
+.cr-goal-bar i{display:block;height:100%;background:#CAEB8D;border-right:1px solid #76DAD3;border-radius:999px;width:0}
+@media (prefers-reduced-motion:no-preference){ .cr-goal-bar i{transition:width .4s} }
+.cr-goal-sub{margin:.6rem 0 0}
+.cr-tabs{margin-top:.5rem}
+.cr-search{max-width:420px;margin-bottom:1rem;padding:.5rem .7rem;border:2px solid #76DAD3;border-radius:10px}
+.cr-card{position:relative}
+.cr-card .cr-role,.cr-person .cr-role{display:block;font-size:.85rem;margin-top:.1rem}
+.cr-flag{display:inline-block;margin-top:.35rem;font-size:.7rem;font-weight:600;background:#FBE3E3;color:#7A1F1F;border-radius:4px;padding:.05rem .4rem}
+.cc-card[data-stage="Saved"]{border-left-color:#C0C0C0}
+.cc-card[data-stage="Applied"]{border-left-color:#76DAD3}
+.cc-card[data-stage="Interviewing"]{border-left-color:#E0A800}
+.cc-card[data-stage="Offer"]{border-left-color:#9CCB4C}
+.cc-card[data-stage="Accepted"]{border-left-color:#000}
+.cc-card[data-stage="Closed"]{border-left-color:#E6E6E6;opacity:.65}
+.cr-table-wrap{background:#fff;border:2px solid #76DAD3;border-radius:14px;padding:.6rem 1rem;overflow-x:auto}
+.cr-table{min-width:640px}
+.cr-row{cursor:pointer}
+.cr-row:hover{background:#F1FBFA}
+.cr-row:focus-visible{outline:3px solid #F2B705;outline-offset:-3px}
+.cr-people{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:.75rem}
+.cr-person{display:block;text-align:left;background:#fff;border:2px solid #76DAD3;border-radius:12px;padding:.85rem 1rem;cursor:pointer;color:#000}
+.cr-person:hover{border-color:#000}
+.cr-person strong{display:block;font-size:1rem}
+.cr-open{margin-left:.25rem}
+@media (max-width:600px){ .cc-row2{grid-template-columns:1fr} .cr-next-item{grid-template-columns:1fr;gap:.1rem} }
 </style>
 </head>
 <body>
@@ -935,6 +976,103 @@ textarea.cc-small{min-height:5rem}
     </dialog>
   </section>
 
+  <section data-page="career">
+    <div class="ch-head">
+      <h2 tabindex="-1" class="ch-title">Career search</h2>
+      <div class="cr-actions">
+        <button class="btn ghost" id="crAddPerson">Add person</button>
+        <button class="btn" id="crAdd">Add application</button>
+      </div>
+    </div>
+    <div class="ins-cards" id="crStats"></div>
+    <div class="ins-two cr-two">
+      <section class="ins-panel">
+        <h3>Up next</h3>
+        <ul class="cr-next" id="crNext"></ul>
+      </section>
+      <section class="ins-panel">
+        <div class="ins-ph"><h3>This week's goal</h3>
+          <label class="cr-goal-lbl">Applications per week <input id="crGoal" class="text" type="number" min="1" max="50" inputmode="numeric"></label></div>
+        <p class="cr-goal-txt" id="crGoalTxt"></p>
+        <div class="cr-goal-bar" aria-hidden="true"><i id="crGoalBar"></i></div>
+        <p class="ins-sub cr-goal-sub" id="crGoalSub"></p>
+      </section>
+    </div>
+    <div class="cc-tabs cr-tabs" role="tablist" aria-label="View">
+      <button role="tab" id="crTabBoard">Pipeline</button>
+      <button role="tab" id="crTabTable">All applications</button>
+      <button role="tab" id="crTabPeople">People</button>
+    </div>
+    <input id="crSearch" class="text cr-search" type="search" placeholder="Search companies, roles, people, notes" aria-label="Search your career search">
+    <div class="cc-board cr-board" id="crBoard"></div>
+    <div class="cr-table-wrap" id="crTableWrap" hidden><table class="ins-table cr-table" id="crTable"></table></div>
+    <div class="cr-people" id="crPeople" hidden></div>
+
+    <dialog class="cp-dialog cc-dialog" id="crDialog" aria-labelledby="crDlgTitle">
+      <h3 class="sub" id="crDlgTitle" style="margin-top:0">New application</h3>
+      <div class="cc-row2">
+        <div><label class="cc-lbl" for="crCompany">Company or organization</label><input id="crCompany" class="text" type="text"></div>
+        <div><label class="cc-lbl" for="crRole">Role</label><input id="crRole" class="text" type="text"></div>
+      </div>
+      <div class="cc-row3">
+        <div><label class="cc-lbl" for="crStage">Stage</label><select id="crStage" class="text"></select></div>
+        <div><label class="cc-lbl" for="crKind">Type</label><select id="crKind" class="text"></select></div>
+        <div><label class="cc-lbl" for="crLocation">Location</label><input id="crLocation" class="text" type="text" placeholder="Chicago, remote"></div>
+      </div>
+      <div class="cc-row3">
+        <div><label class="cc-lbl" for="crApplied">Date applied</label><input id="crApplied" class="text" type="date"></div>
+        <div><label class="cc-lbl" for="crDeadline">Application deadline</label><input id="crDeadline" class="text" type="date"></div>
+        <div><label class="cc-lbl" for="crSponsor">Visa sponsorship</label><select id="crSponsor" class="text"><option>Not sure yet</option><option>Offered</option><option>Not offered</option><option>Not needed for this role</option></select></div>
+      </div>
+      <div class="cc-row2">
+        <div><label class="cc-lbl" for="crNextStep">Next step</label><input id="crNextStep" class="text" type="text" placeholder="Interview, send thank-you note, follow up"></div>
+        <div><label class="cc-lbl" for="crNextDate">Next step date</label><input id="crNextDate" class="text" type="date"></div>
+      </div>
+      <div class="cc-row3">
+        <div><label class="cc-lbl" for="crSalary">Pay</label><input id="crSalary" class="text" type="text" placeholder="$25/hour, $60K"></div>
+        <div><label class="cc-lbl" for="crContact">Contact</label><input id="crContact" class="text" type="text" placeholder="Recruiter or referral"></div>
+        <div><label class="cc-lbl" for="crResume">Resume version</label><input id="crResume" class="text" type="text" placeholder="Research CV v2"></div>
+      </div>
+      <label class="cc-lbl" for="crLink">Job posting link</label>
+      <input id="crLink" class="text" type="url" inputmode="url" placeholder="https://">
+      <label class="cc-lbl" for="crNotes">Notes</label>
+      <textarea id="crNotes" class="text cc-small" placeholder="Why this role, questions to ask, how the interview went"></textarea>
+      <p id="crMsg" class="cp-msg" aria-live="polite"></p>
+      <div class="cp-row">
+        <button class="btn" id="crSave">Save application</button>
+        <button class="btn ghost" id="crCancel">Cancel</button>
+        <a class="link cr-open" id="crOpenLink" target="_blank" rel="noopener" hidden>Open posting</a>
+        <button class="link cc-del" id="crDelete" hidden>Delete application</button>
+      </div>
+    </dialog>
+
+    <dialog class="cp-dialog cc-dialog" id="prDialog" aria-labelledby="prDlgTitle">
+      <h3 class="sub" id="prDlgTitle" style="margin-top:0">New person</h3>
+      <div class="cc-row2">
+        <div><label class="cc-lbl" for="prName">Name</label><input id="prName" class="text" type="text"></div>
+        <div><label class="cc-lbl" for="prCompany">Company or school</label><input id="prCompany" class="text" type="text"></div>
+      </div>
+      <div class="cc-row2">
+        <div><label class="cc-lbl" for="prRole">Their role</label><input id="prRole" class="text" type="text"></div>
+        <div><label class="cc-lbl" for="prHow">How you met</label><input id="prHow" class="text" type="text" placeholder="Career fair, LinkedIn, professor"></div>
+      </div>
+      <label class="cc-lbl" for="prReach">Email or LinkedIn</label>
+      <input id="prReach" class="text" type="text">
+      <div class="cc-row2">
+        <div><label class="cc-lbl" for="prLast">Last contacted</label><input id="prLast" class="text" type="date"></div>
+        <div><label class="cc-lbl" for="prNext">Follow up on</label><input id="prNext" class="text" type="date"></div>
+      </div>
+      <label class="cc-lbl" for="prNotes">Notes</label>
+      <textarea id="prNotes" class="text cc-small" placeholder="What you talked about, what they offered to help with"></textarea>
+      <p id="prMsg" class="cp-msg" aria-live="polite"></p>
+      <div class="cp-row">
+        <button class="btn" id="prSave">Save person</button>
+        <button class="btn ghost" id="prCancel">Cancel</button>
+        <button class="link cc-del" id="prDelete" hidden>Delete person</button>
+      </div>
+    </dialog>
+  </section>
+
   <section data-page="year">
     <h2 tabindex="-1">My year</h2>
     <p class="streak" id="streak"></p>
@@ -966,6 +1104,7 @@ textarea.cc-small{min-height:5rem}
     {id:'commonplace', name:'Commonplace book'},
     {id:'harada',  name:'Harada'},
     {id:'content', name:'Content creation'},
+    {id:'career',  name:'Career search'},
     {id:'year',    name:'My year'}
   ];
   const KEY = 'daily-checkin-v1';
@@ -1068,7 +1207,7 @@ textarea.cc-small{min-height:5rem}
     $('cover').hidden = !onCover;
     $('frame').hidden = onCover;
     document.querySelectorAll('[data-page]').forEach(s => s.hidden = s.dataset.page !== id);
-    $('frame').classList.toggle('wide', id === 'commonplace' || id === 'content');
+    $('frame').classList.toggle('wide', id === 'commonplace' || id === 'content' || id === 'career');
     if(onCover){ document.title = 'Abba Diallo Dashboard'; window.scrollTo(0,0); return; }
     document.title = PAGES[idx].name + ' \u2013 Abba Diallo Dashboard';
     const prev = PAGES[idx-1], next = PAGES[idx+1];
@@ -1267,7 +1406,7 @@ textarea.cc-small{min-height:5rem}
         const data = JSON.parse(r.result);
         if(!data || typeof data.days !== 'object') throw new Error();
         if(!confirm('Replace your current check-ins with this file?')) return;
-        state = { habits: Array.isArray(data.habits) ? data.habits : [], days: data.days, paused: (data.paused && typeof data.paused === 'object') ? data.paused : {}, breakSeeded: true, weekly: (data.weekly && Array.isArray(data.weekly.items)) ? data.weekly : { items:[], done:{} }, weeklySeeded: true, wins: (data.wins && typeof data.wins === 'object') ? data.wins : {}, harada: data.harada, commonplace: Array.isArray(data.commonplace) ? data.commonplace : [], seeded: true, prompts: (data.prompts && typeof data.prompts === 'object') ? data.prompts : {}, promptOrder: data.promptOrder, content: Array.isArray(data.content) ? data.content : [], followers: Array.isArray(data.followers) ? data.followers : [], events: (data.events && typeof data.events === 'object') ? data.events : {} };
+        state = { habits: Array.isArray(data.habits) ? data.habits : [], days: data.days, paused: (data.paused && typeof data.paused === 'object') ? data.paused : {}, breakSeeded: true, weekly: (data.weekly && Array.isArray(data.weekly.items)) ? data.weekly : { items:[], done:{} }, weeklySeeded: true, weekMon: !!data.weekMon, wins: (data.wins && typeof data.wins === 'object') ? data.wins : {}, harada: data.harada, commonplace: Array.isArray(data.commonplace) ? data.commonplace : [], seeded: true, jobs: Array.isArray(data.jobs) ? data.jobs : [], people: Array.isArray(data.people) ? data.people : [], jobGoal: data.jobGoal || 5, prompts: (data.prompts && typeof data.prompts === 'object') ? data.prompts : {}, promptOrder: data.promptOrder, content: Array.isArray(data.content) ? data.content : [], followers: Array.isArray(data.followers) ? data.followers : [], events: (data.events && typeof data.events === 'object') ? data.events : {} };
         fixHarada(); persist();
         if(data.images && typeof data.images === 'object') Promise.all(Object.entries(data.images).map(([k,v]) => putImg(k, v))).then(()=> renderCommonplace());
         renderAll(); say('Imported');
@@ -1900,7 +2039,25 @@ textarea.cc-small{min-height:5rem}
     });
     state.weeklySeeded = true; persist();
   }
-  const weekKey = d => { const s = new Date(d); s.setDate(s.getDate() - s.getDay()); return keyOf(s); };
+  // Weeks run Monday to Sunday, so weekly items stay ticked until Sunday at 11:59 PM
+  const weekKey = d => { const s = new Date(d); s.setHours(0,0,0,0); s.setDate(s.getDate() - (s.getDay() + 6) % 7); return keyOf(s); };
+  if(!state.weekMon){
+    // Move anything saved under the old Sunday-start weeks into the matching Monday-start week
+    const moveKeys = obj => {
+      if(!obj || typeof obj !== 'object') return obj;
+      const out = {};
+      Object.entries(obj).forEach(([k, v]) => {
+        const d = fromKey(k);
+        const nk = d.getDay() === 0 && k === todayKey ? weekKey(d) : (d.getDay() === 0 ? keyOf(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) : weekKey(d));
+        if(Array.isArray(v)) out[nk] = [...(out[nk] || []), ...v];
+        else out[nk] = { ...(out[nk] || {}), ...v };
+      });
+      return out;
+    };
+    if(state.weekly && state.weekly.done) state.weekly.done = moveKeys(state.weekly.done);
+    if(state.wins) state.wins = moveKeys(state.wins);
+    state.weekMon = true; persist();
+  }
 
   // ---- Main page: calendar ----
   if(!state.events || typeof state.events !== 'object' || Array.isArray(state.events)) state.events = {};
@@ -2152,7 +2309,7 @@ textarea.cc-small{min-height:5rem}
       li.append(cb, lb); wl.appendChild(li);
     });
 
-    const start = new Date(today); start.setDate(today.getDate() - today.getDay());
+    const start = fromKey(weekKey(today));
     const wr = $('weekRings'); wr.innerHTML = '';
     const c = 2 * Math.PI * 16;
     for(let i=0;i<7;i++){
@@ -2789,7 +2946,180 @@ textarea.cc-small{min-height:5rem}
     renderPrompt(); $('pcQ').focus();
   });
 
-  function renderAll(){ renderPrompt(); renderHome(); renderContent(); renderHeader(); renderForm(); renderYear(); renderHarada(); renderCommonplace(); renderCalendar(); renderTracker(); }
+  // ---- Career search ----
+  const CR_STAGES = ['Saved','Applied','Interviewing','Offer','Accepted','Closed'];
+  const CR_KINDS = ['Full-time','Part-time','Internship','Research assistant','Teaching assistant','Fellowship','Freelance','Other'];
+  if(!Array.isArray(state.jobs)) state.jobs = [];
+  if(!Array.isArray(state.people)) state.people = [];
+  if(!(+state.jobGoal > 0)) state.jobGoal = 5;
+  if(!['board','table','people'].includes(state.crView)) state.crView = 'board';
+  let crEditing = null, prEditing = null, crQuery = '';
+  const crDate = k => k ? fromKey(k).toLocaleDateString(undefined,{month:'short', day:'numeric'}) : '';
+  const daysAgo = k => Math.round((today - fromKey(k)) / DAYMS);
+  const crMatch = j => !crQuery || [j.company,j.role,j.location,j.notes,j.contact,j.nextStep,j.kind,j.stage].join(' ').toLowerCase().includes(crQuery);
+  const prMatch = x => !crQuery || [x.name,x.company,x.role,x.how,x.notes,x.reach].join(' ').toLowerCase().includes(crQuery);
+  function crCard(j){
+    const b = document.createElement('button'); b.className = 'cc-card cr-card'; b.dataset.stage = j.stage;
+    const t = document.createElement('strong'); t.textContent = j.company || 'Untitled'; b.appendChild(t);
+    const r = document.createElement('span'); r.className = 'cr-role'; r.textContent = j.role || ''; b.appendChild(r);
+    const m = document.createElement('span'); m.className = 'cc-card-meta';
+    const bits = [];
+    if(j.applied) bits.push('Applied ' + crDate(j.applied));
+    else if(j.deadline) bits.push('Due ' + crDate(j.deadline));
+    if(j.nextStep || j.nextDate) bits.push('Next: ' + [j.nextStep, crDate(j.nextDate)].filter(Boolean).join(' '));
+    m.textContent = bits.join(', '); b.appendChild(m);
+    const late = j.nextDate && j.nextDate < todayKey && !['Closed','Accepted'].includes(j.stage);
+    if(late){ const o = document.createElement('span'); o.className = 'cr-flag'; o.textContent = 'Overdue'; b.appendChild(o); }
+    b.setAttribute('aria-label', `${j.company}, ${j.role}. ${j.stage}. ${m.textContent}${late ? '. Overdue' : ''}. Open to edit`);
+    b.addEventListener('click', ()=> openJob(j));
+    return b;
+  }
+  function renderCareer(){
+    const jobs = state.jobs;
+    const applied = jobs.filter(j => j.applied || !['Saved'].includes(j.stage));
+    const active = jobs.filter(j => ['Applied','Interviewing','Offer'].includes(j.stage));
+    const interviews = jobs.filter(j => ['Interviewing','Offer','Accepted'].includes(j.stage));
+    const offers = jobs.filter(j => ['Offer','Accepted'].includes(j.stage));
+    const responded = applied.filter(j => !['Saved','Applied'].includes(j.stage));
+    const stats = [['Active applications', active.length], ['Applied', applied.length], ['Interviews', interviews.length], ['Offers', offers.length],
+      ['Response rate', applied.length ? Math.round(responded.length / applied.length * 100) + '%' : '0%']];
+    const st = $('crStats'); st.innerHTML = '';
+    stats.forEach(([l,v]) => { const d = document.createElement('div'); d.className = 'ins-card';
+      d.innerHTML = '<span class="v"></span><span class="l"></span>'; d.querySelector('.v').textContent = v; d.querySelector('.l').textContent = l; st.appendChild(d); });
+
+    // Up next
+    const items = [];
+    jobs.forEach(j => {
+      if(['Closed','Accepted'].includes(j.stage)) return;
+      if(j.nextDate) items.push({ date: j.nextDate, text: `${j.nextStep || 'Next step'}: ${j.company}${j.role ? ', ' + j.role : ''}`, open: () => openJob(j) });
+      if(j.stage === 'Saved' && j.deadline) items.push({ date: j.deadline, text: `Application due: ${j.company}${j.role ? ', ' + j.role : ''}`, open: () => openJob(j) });
+      if(j.stage === 'Applied' && j.applied && !j.nextDate && daysAgo(j.applied) >= 10)
+        items.push({ date: '', nudge: true, text: `No reply from ${j.company} in ${daysAgo(j.applied)} days. Consider a short follow-up.`, open: () => openJob(j) });
+    });
+    state.people.forEach(x => { if(x.next) items.push({ date: x.next, text: `Follow up with ${x.name}${x.company ? ' (' + x.company + ')' : ''}`, open: () => openPerson(x) }); });
+    items.sort((a,b) => (a.date || '0000').localeCompare(b.date || '0000'));
+    const ul = $('crNext'); ul.innerHTML = '';
+    if(!items.length){ const li = document.createElement('li'); li.className = 'none'; li.textContent = 'Nothing scheduled. Add a next step or deadline to an application to see it here.'; ul.appendChild(li); }
+    items.slice(0, 8).forEach(it => {
+      const li = document.createElement('li'); const b = document.createElement('button'); b.className = 'cr-next-item';
+      const late = it.date && it.date < todayKey, isToday = it.date === todayKey;
+      const d = document.createElement('span'); d.className = 'cr-when' + (late ? ' late' : isToday ? ' today' : it.nudge ? ' nudge' : '');
+      d.textContent = it.nudge ? 'Follow up' : late ? 'Overdue, ' + crDate(it.date) : isToday ? 'Today' : crDate(it.date);
+      const t = document.createElement('span'); t.textContent = it.text;
+      b.append(d, t); b.addEventListener('click', it.open); li.appendChild(b); ul.appendChild(li);
+    });
+
+    // Weekly goal (Monday to Sunday)
+    const wk = weekKey(today), wkEnd = keyOf(new Date(fromKey(wk).getFullYear(), fromKey(wk).getMonth(), fromKey(wk).getDate() + 6));
+    const thisWeek = jobs.filter(j => j.applied && j.applied >= wk && j.applied <= wkEnd).length;
+    if(document.activeElement !== $('crGoal')) $('crGoal').value = state.jobGoal;
+    $('crGoalTxt').textContent = `${thisWeek} of ${state.jobGoal} applications this week`;
+    $('crGoalBar').style.width = Math.min(100, thisWeek / state.jobGoal * 100) + '%';
+    const left = state.jobGoal - thisWeek, dLeft = 7 - ((today.getDay() + 6) % 7);
+    $('crGoalSub').textContent = left > 0 ? `${left} to go, with ${dLeft} day${dLeft===1?'':'s'} left in the week.` : 'Goal reached this week. Well done.';
+
+    // Views
+    const v = state.crView;
+    $('crTabBoard').setAttribute('aria-selected', v === 'board'); $('crTabTable').setAttribute('aria-selected', v === 'table'); $('crTabPeople').setAttribute('aria-selected', v === 'people');
+    $('crBoard').hidden = v !== 'board'; $('crTableWrap').hidden = v !== 'table'; $('crPeople').hidden = v !== 'people';
+    const shown = jobs.filter(crMatch);
+    if(v === 'board'){
+      const bd = $('crBoard'); bd.innerHTML = '';
+      CR_STAGES.forEach(stg => {
+        const col = document.createElement('div'); col.className = 'cc-col';
+        const list = shown.filter(j => j.stage === stg).sort((a,b) => (b.applied || b.deadline || '').localeCompare(a.applied || a.deadline || '') || b.created - a.created);
+        const h = document.createElement('h3'); h.innerHTML = `${stg} <span>${list.length}</span>`; col.appendChild(h);
+        list.forEach(j => col.appendChild(crCard(j)));
+        if(stg === 'Saved' || stg === 'Applied'){
+          const add = document.createElement('button'); add.className = 'cc-add'; add.textContent = 'Add application';
+          add.addEventListener('click', ()=> openJob(null, stg)); col.appendChild(add);
+        }
+        bd.appendChild(col);
+      });
+    } else if(v === 'table'){
+      const t = $('crTable'); t.innerHTML = '';
+      t.innerHTML = '<tr><th scope="col">Company</th><th scope="col">Role</th><th scope="col">Stage</th><th scope="col">Applied</th><th scope="col">Next step</th><th scope="col">Sponsorship</th></tr>';
+      if(!shown.length){ const tr = document.createElement('tr'); tr.innerHTML = '<td colspan="6" class="ins-empty"></td>'; tr.firstChild.textContent = jobs.length ? 'No applications match your search.' : 'No applications yet. Choose Add application to start.'; t.appendChild(tr); }
+      shown.slice().sort((a,b) => (b.applied || '').localeCompare(a.applied || '') || b.created - a.created).forEach(j => {
+        const tr = document.createElement('tr'); tr.className = 'cr-row'; tr.tabIndex = 0;
+        [j.company, j.role, j.stage, crDate(j.applied), [j.nextStep, crDate(j.nextDate)].filter(Boolean).join(', '), j.sponsor || ''].forEach((x,i) => {
+          const c = document.createElement(i === 0 ? 'th' : 'td'); if(i === 0) c.scope = 'row'; c.textContent = x || '\u2014'; tr.appendChild(c); });
+        tr.addEventListener('click', ()=> openJob(j));
+        tr.addEventListener('keydown', e => { if(e.key === 'Enter') openJob(j); });
+        t.appendChild(tr);
+      });
+    } else {
+      const wrap = $('crPeople'); wrap.innerHTML = '';
+      const ppl = state.people.filter(prMatch).sort((a,b) => (a.next || '9999').localeCompare(b.next || '9999') || a.name.localeCompare(b.name));
+      if(!ppl.length){ const p = document.createElement('p'); p.className = 'ins-empty'; p.textContent = state.people.length ? 'No people match your search.' : 'No contacts yet. Add the people who can open doors: professors, alumni, recruiters, friends of friends.'; wrap.appendChild(p); }
+      ppl.forEach(x => {
+        const b = document.createElement('button'); b.className = 'cr-person';
+        const n = document.createElement('strong'); n.textContent = x.name;
+        const r = document.createElement('span'); r.className = 'cr-role'; r.textContent = [x.role, x.company].filter(Boolean).join(', ');
+        const m = document.createElement('span'); m.className = 'cc-card-meta';
+        m.textContent = [x.how ? 'Met: ' + x.how : '', x.last ? 'Last talked ' + crDate(x.last) : '', x.next ? 'Follow up ' + crDate(x.next) : ''].filter(Boolean).join(', ');
+        b.append(n, r, m);
+        if(x.next && x.next <= todayKey){ const f = document.createElement('span'); f.className = 'cr-flag'; f.textContent = x.next < todayKey ? 'Overdue' : 'Today'; b.appendChild(f); }
+        b.addEventListener('click', ()=> openPerson(x)); wrap.appendChild(b);
+      });
+    }
+  }
+  CR_STAGES.forEach(x => { const o = document.createElement('option'); o.textContent = x; $('crStage').appendChild(o); });
+  CR_KINDS.forEach(x => { const o = document.createElement('option'); o.textContent = x; $('crKind').appendChild(o); });
+  const JOB_FIELDS = { company:'crCompany', role:'crRole', stage:'crStage', kind:'crKind', location:'crLocation', applied:'crApplied', deadline:'crDeadline',
+    sponsor:'crSponsor', nextStep:'crNextStep', nextDate:'crNextDate', salary:'crSalary', contact:'crContact', resume:'crResume', link:'crLink', notes:'crNotes' };
+  const PERSON_FIELDS = { name:'prName', company:'prCompany', role:'prRole', how:'prHow', reach:'prReach', last:'prLast', next:'prNext', notes:'prNotes' };
+  function openJob(j, stage){
+    crEditing = j ? j.id : null;
+    $('crDlgTitle').textContent = j ? 'Edit application' : 'New application';
+    Object.entries(JOB_FIELDS).forEach(([k,id]) => $(id).value = j ? (j[k] || '') : '');
+    if(!j){ $('crStage').value = stage || 'Saved'; $('crKind').value = 'Full-time'; $('crSponsor').value = 'Not sure yet'; if(stage === 'Applied') $('crApplied').value = todayKey; }
+    if(j && !j.sponsor) $('crSponsor').value = 'Not sure yet';
+    $('crDelete').hidden = !j; $('crOpenLink').hidden = !(j && j.link); if(j && j.link) $('crOpenLink').href = j.link;
+    $('crMsg').textContent = '';
+    $('crDialog').showModal(); $('crCompany').focus();
+  }
+  $('crStage').addEventListener('change', ()=>{ if($('crStage').value !== 'Saved' && !$('crApplied').value) $('crApplied').value = todayKey; });
+  $('crSave').addEventListener('click', ()=>{
+    if(!$('crCompany').value.trim()){ $('crMsg').textContent = 'Add the company or organization first.'; $('crCompany').focus(); return; }
+    const data = {}; Object.entries(JOB_FIELDS).forEach(([k,id]) => data[k] = $(id).value.trim());
+    if(data.link){ const u = normUrl(data.link); if(u === null){ $('crMsg').textContent = 'That link doesn\u2019t look like a web address. Paste the full link to the posting.'; $('crLink').focus(); return; } data.link = u; }
+    if(crEditing) Object.assign(state.jobs.find(x => x.id === crEditing), data);
+    else state.jobs.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2,5), created: Date.now(), ...data });
+    persist(); $('crDialog').close(); renderCareer(); say(crEditing ? 'Application saved' : 'Application added');
+  });
+  $('crCancel').addEventListener('click', ()=> $('crDialog').close());
+  $('crDelete').addEventListener('click', ()=>{
+    if(!confirm('Delete this application?')) return;
+    state.jobs = state.jobs.filter(x => x.id !== crEditing); persist(); $('crDialog').close(); renderCareer(); say('Application deleted');
+  });
+  function openPerson(x){
+    prEditing = x ? x.id : null;
+    $('prDlgTitle').textContent = x ? 'Edit person' : 'New person';
+    Object.entries(PERSON_FIELDS).forEach(([k,id]) => $(id).value = x ? (x[k] || '') : '');
+    $('prDelete').hidden = !x; $('prMsg').textContent = '';
+    $('prDialog').showModal(); $('prName').focus();
+  }
+  $('prSave').addEventListener('click', ()=>{
+    if(!$('prName').value.trim()){ $('prMsg').textContent = 'Add their name first.'; $('prName').focus(); return; }
+    const data = {}; Object.entries(PERSON_FIELDS).forEach(([k,id]) => data[k] = $(id).value.trim());
+    if(prEditing) Object.assign(state.people.find(x => x.id === prEditing), data);
+    else state.people.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2,5), created: Date.now(), ...data });
+    persist(); $('prDialog').close(); renderCareer(); say(prEditing ? 'Person saved' : 'Person added');
+  });
+  $('prCancel').addEventListener('click', ()=> $('prDialog').close());
+  $('prDelete').addEventListener('click', ()=>{
+    if(!confirm('Delete this person?')) return;
+    state.people = state.people.filter(x => x.id !== prEditing); persist(); $('prDialog').close(); renderCareer(); say('Person deleted');
+  });
+  ['crDialog','prDialog'].forEach(id => $(id).addEventListener('click', ev => { if(ev.target === $(id)) $(id).close(); }));
+  $('crAdd').addEventListener('click', ()=> openJob(null));
+  $('crAddPerson').addEventListener('click', ()=> openPerson(null));
+  $('crGoal').addEventListener('change', ()=>{ const g = Math.round(+$('crGoal').value); if(g > 0){ state.jobGoal = g; persist(); renderCareer(); } });
+  $('crSearch').addEventListener('input', e => { crQuery = e.target.value.trim().toLowerCase(); renderCareer(); });
+  [['crTabBoard','board'],['crTabTable','table'],['crTabPeople','people']].forEach(([id,v]) => $(id).addEventListener('click', ()=>{ state.crView = v; persist(); renderCareer(); }));
+
+  function renderAll(){ renderCareer(); renderPrompt(); renderHome(); renderContent(); renderHeader(); renderForm(); renderYear(); renderHarada(); renderCommonplace(); renderCalendar(); renderTracker(); }
 
 
   // ---- Roll over to the new day automatically ----
