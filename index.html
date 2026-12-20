@@ -478,6 +478,32 @@ textarea.cc-small{min-height:5rem}
 .focus-card .prio{margin-bottom:.45rem}
 .focus-card .prio .n{color:#000;opacity:.6}
 @media (max-width:760px){ .focus-grid{grid-template-columns:1fr;gap:1rem} }
+.cp-filehint{font-size:.8rem;opacity:.65;margin:.35rem 0 0}
+.cp-fileinfo{margin:0 0 .3rem;font-size:.9rem;word-break:break-word}
+#cpLink{margin-bottom:.6rem}
+.blk .badge{position:absolute;left:.55rem;bottom:.55rem;background:#fff;border:1px solid rgba(0,0,0,.2);border-radius:6px;padding:.1rem .45rem;font-size:.72rem;font-weight:600}
+.blk.is-file{background:#fff;border:1px solid rgba(0,0,0,.15);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.65rem;padding:1rem;text-align:center}
+.blk.is-file:hover{border-color:#000}
+.ficon{width:62px;height:78px;border:2px solid #000;border-radius:6px 18px 6px 6px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:.55rem;font-weight:700;font-size:.78rem;background:#F1FBFA;flex:none}
+.aicon{width:72px;height:72px;border-radius:50%;background:#CAEB8D;border:2px solid #76DAD3;display:flex;align-items:center;justify-content:center;font-size:1.9rem;flex:none}
+.ficon.big{width:96px;height:120px;font-size:1rem}
+.aicon.big{width:110px;height:110px;font-size:2.8rem;margin:1rem auto}
+.fname{font-size:.85rem;line-height:1.35;word-break:break-word;max-height:4em;overflow:hidden}
+.is-link .fav{width:40px;height:40px;border-radius:8px}
+.ldom{font-weight:600;font-size:.95rem;word-break:break-word}
+.bd-media{display:flex;flex-direction:column;align-items:stretch;gap:.8rem}
+.bd-media video,.bd-media audio{width:100%;border-radius:10px}
+.bd-media video{max-height:70vh;background:#000}
+.bd-media .fname{text-align:center;max-height:none}
+.bd-media .ficon{margin:1rem auto 0}
+.bd-pdf{width:100%;height:72vh;border:1px solid rgba(0,0,0,.15);border-radius:10px}
+.bd-embed{width:100%;aspect-ratio:16/9;border:0;border-radius:10px;background:#000}
+.bd-dl{align-self:flex-start;text-decoration:none}
+.bd-linkcard{display:flex;flex-direction:column;align-items:center;gap:.8rem;padding:2.5rem 1rem;border:1px solid rgba(0,0,0,.12);border-radius:12px;text-align:center}
+.bd-linkcard img{width:64px;height:64px;border-radius:12px}
+.bd-linkcard a{text-decoration:none}
+.bd-url{word-break:break-all;color:#000}
+.entry-open{display:block;margin:0 0 .5rem;text-align:left}
 </style>
 </head>
 <body>
@@ -668,13 +694,15 @@ textarea.cc-small{min-height:5rem}
       <h3 class="sub" id="cpFormTitle" style="margin-top:0">Add a block</h3>
       <textarea id="cpText" class="text" placeholder="A quote, an idea, a word, something you noticed" aria-label="Entry"></textarea>
       <div class="cp-photo">
-        <button class="btn ghost" id="cpPhotoBtn" type="button">Add a photo</button>
-        <input type="file" id="cpPhotoFile" accept="image/*" hidden>
+        <button class="btn ghost" id="cpPhotoBtn" type="button">Add a photo or file</button>
+        <input type="file" id="cpPhotoFile" accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.txt,.md,.rtf,.epub,.pages,.key,.numbers" hidden>
+        <p class="cp-filehint">Photos, PDFs, documents, videos up to 60 MB, or audio.</p>
         <div class="cp-preview" id="cpPreview" hidden>
-          <img id="cpPreviewImg" alt="Photo for this entry">
-          <button class="link" id="cpPhotoRemove" type="button">Remove photo</button>
+          <img id="cpPreviewImg" alt="Preview for this block">
+          <div><p id="cpFileInfo" class="cp-fileinfo"></p><button class="link" id="cpPhotoRemove" type="button">Remove</button></div>
         </div>
       </div>
+      <input id="cpLink" class="text" type="url" inputmode="url" placeholder="Or paste a link: a website, an article, a YouTube video" aria-label="Link">
       <div class="cp-types" id="cpTypes" role="radiogroup" aria-label="Kind of entry"></div>
       <input id="cpSource" class="text" type="text" placeholder="Where it's from: a book, a person, a link" aria-label="Source">
       <input id="cpTopicsIn" class="text" type="text" placeholder="Topics, separated by commas: love, work, courage" aria-label="Topics">
@@ -1288,19 +1316,95 @@ textarea.cc-small{min-height:5rem}
     });
   }
 
-  const CP_TYPES = ['Quote','Idea','Observation','Word','Question','Image'];
+  // ---- Files and links for the Commonplace book ----
+  const FILE_LIMIT_MB = { video:60, audio:60, pdf:25, doc:25 };
+  const MEDIA_TYPES = ['Image','Link','Document','Video','Audio'];
+  const kindOf = f => { const t = f.type || '', n = f.name.toLowerCase();
+    if(t.startsWith('image/')) return 'image'; if(t.startsWith('video/')) return 'video'; if(t.startsWith('audio/')) return 'audio';
+    if(t === 'application/pdf' || n.endsWith('.pdf')) return 'pdf'; return 'doc'; };
+  const fmtSize = b => b < 1024*1024 ? Math.max(1, Math.round(b/1024)) + ' KB' : (b/1024/1024).toFixed(1) + ' MB';
+  const extOf = n => { const m = /\.([a-z0-9]{1,5})$/i.exec(n || ''); return m ? m[1].toUpperCase() : 'FILE'; };
+  const fileToDataURL = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); });
+  const toObjectURL = data => fetch(data).then(r => r.blob()).then(b => URL.createObjectURL(b));
+  function videoThumb(file){
+    return new Promise(res => {
+      const v = document.createElement('video'), url = URL.createObjectURL(file);
+      let done = false; const finish = x => { if(done) return; done = true; URL.revokeObjectURL(url); res(x); };
+      v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
+      v.onloadeddata = () => { try{ v.currentTime = Math.min(1, (v.duration || 2) / 3); }catch(e){ finish(null); } };
+      v.onseeked = () => {
+        try{
+          const k = Math.min(1, 800 / Math.max(v.videoWidth, v.videoHeight));
+          const c = document.createElement('canvas'); c.width = Math.round(v.videoWidth*k); c.height = Math.round(v.videoHeight*k);
+          c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); finish(c.toDataURL('image/jpeg', 0.8));
+        }catch(e){ finish(null); }
+      };
+      v.onerror = () => finish(null);
+      setTimeout(() => finish(null), 10000);
+    });
+  }
+  function loadPdfJs(){
+    if(window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    return new Promise((res, rej) => {
+      const sc = document.createElement('script');
+      sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+      sc.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; res(window.pdfjsLib); };
+      sc.onerror = rej; document.head.appendChild(sc);
+      setTimeout(() => rej(new Error('timeout')), 10000);
+    });
+  }
+  async function pdfThumb(file){
+    const lib = await loadPdfJs();
+    const pdf = await lib.getDocument({ data: await file.arrayBuffer() }).promise;
+    const page = await pdf.getPage(1), vp = page.getViewport({ scale: 1 });
+    const view = page.getViewport({ scale: 800 / Math.max(vp.width, vp.height) });
+    const c = document.createElement('canvas'); c.width = view.width; c.height = view.height;
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0,0,c.width,c.height);
+    await page.render({ canvasContext: x, viewport: view }).promise;
+    return c.toDataURL('image/jpeg', 0.82);
+  }
+  function normUrl(v){
+    v = (v || '').trim(); if(!v) return '';
+    if(!/^https?:\/\//i.test(v)) v = 'https://' + v;
+    try{ const u = new URL(v); return u.hostname.includes('.') ? u.href : null; }catch(e){ return null; }
+  }
+  const domainOf = u => { try{ return new URL(u).hostname.replace(/^www\./,''); }catch(e){ return u; } };
+  const ytId = u => { const m = /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/.exec(u || ''); return m ? m[1] : null; };
+  const vimeoId = u => { const m = /vimeo\.com\/(?:video\/)?(\d+)/.exec(u || ''); return m ? m[1] : null; };
+  let cpFile = null, cpThumb = null, cpFileChanged = false, bdUrls = [];
+
+  const CP_TYPES = ['Quote','Idea','Observation','Word','Question','Image','Link','Document','Video','Audio'];
   let cpImg = null, cpImgChanged = false;
   function showCpPreview(){
-    $('cpPreview').hidden = !cpImg; if(cpImg) $('cpPreviewImg').src = cpImg;
-    $('cpPhotoBtn').textContent = cpImg ? 'Change photo' : 'Add a photo';
+    $('cpPreview').hidden = !cpImg && !cpFile;
+    const pic = cpImg || cpThumb; $('cpPreviewImg').hidden = !pic; if(pic) $('cpPreviewImg').src = pic;
+    $('cpFileInfo').textContent = cpFile ? `${cpFile.name}, ${fmtSize(cpFile.size)}` : '';
+    $('cpPhotoBtn').textContent = (cpImg || cpFile) ? 'Change file' : 'Add a photo or file';
   }
   $('cpPhotoBtn').addEventListener('click', ()=> $('cpPhotoFile').click());
   $('cpPhotoFile').addEventListener('change', async e => {
     const f = e.target.files[0]; e.target.value = ''; if(!f) return;
-    try{ cpImg = await shrinkImage(f); cpImgChanged = true; showCpPreview(); if(!$('cpText').value.trim()){ cpType = 'Image'; renderCpTypes(); } }
-    catch(err){ say('That file couldn\u2019t be opened as a photo. Try a JPG or PNG.'); }
+    const kind = kindOf(f), msg = $('cpFormMsg'); msg.textContent = '';
+    const setType = t => { if(!$('cpText').value.trim() || ['Quote', ...MEDIA_TYPES].includes(cpType)){ cpType = t; renderCpTypes(); } };
+    if(kind === 'image'){
+      try{ cpImg = await shrinkImage(f); cpFile = null; cpThumb = null; cpImgChanged = cpFileChanged = true; showCpPreview(); setType('Image'); }
+      catch(err){ msg.textContent = 'That photo couldn\u2019t be opened. Try a JPG or PNG.'; }
+      return;
+    }
+    if(f.size > FILE_LIMIT_MB[kind] * 1024 * 1024){ msg.textContent = `That file is ${fmtSize(f.size)}. The limit for this kind of file is ${FILE_LIMIT_MB[kind]} MB, so try a shorter or smaller version.`; return; }
+    msg.textContent = 'Preparing your file\u2026';
+    try{
+      const data = await fileToDataURL(f);
+      let thumb = null;
+      if(kind === 'video') thumb = await videoThumb(f);
+      if(kind === 'pdf') thumb = await pdfThumb(f).catch(() => null);
+      cpFile = { data, name: f.name, mime: f.type || '', size: f.size, kind }; cpThumb = thumb; cpImg = null;
+      cpFileChanged = cpImgChanged = true; showCpPreview(); msg.textContent = '';
+      setType(kind === 'video' ? 'Video' : kind === 'audio' ? 'Audio' : 'Document');
+    }catch(err){ msg.textContent = 'That file couldn\u2019t be read. Try saving it again and choosing it once more.'; }
   });
-  $('cpPhotoRemove').addEventListener('click', ()=>{ cpImg = null; cpImgChanged = true; showCpPreview(); });
+  $('cpPhotoRemove').addEventListener('click', ()=>{ cpImg = null; cpFile = null; cpThumb = null; cpImgChanged = cpFileChanged = true; showCpPreview(); });
+  $('cpLink').addEventListener('input', ()=>{ if($('cpLink').value.trim() && !cpImg && !cpFile && !$('cpText').value.trim() && cpType === 'Quote'){ cpType = 'Link'; renderCpTypes(); } });
   $('lightboxClose').addEventListener('click', ()=> $('lightbox').close());
   $('lightbox').addEventListener('click', e => { if(e.target === $('lightbox')) $('lightbox').close(); });
   let cpType = 'Quote', cpEditing = null, cpFilter = '', cpQuery = '', cpRandomId = null;
@@ -1342,6 +1446,11 @@ textarea.cc-small{min-height:5rem}
       b.appendChild(im); d.appendChild(b);
       getImg(e.img).then(src => { if(src) im.src = src; else b.remove(); });
       b.addEventListener('click', ()=>{ $('lightboxImg').src = im.src; $('lightboxImg').alt = im.alt; $('lightbox').showModal(); });
+    }
+    if(e.file || e.link){
+      const o = document.createElement('button'); o.className = 'link entry-open';
+      o.textContent = e.file ? `Open ${e.file.name}` : domainOf(e.link);
+      o.addEventListener('click', ()=> openBlock(e)); d.appendChild(o);
     }
     if(e.text){
       const body = document.createElement('p'); body.className = 'body' + (e.type === 'Quote' ? ' is-quote' : '');
@@ -1406,7 +1515,7 @@ textarea.cc-small{min-height:5rem}
     const q = cpQuery.toLowerCase();
     const shown = state.commonplace
       .filter(e => !cpFilter || e.topics.includes(cpFilter))
-      .filter(e => !q || (e.text + ' ' + e.source + ' ' + e.topics.join(' ') + ' ' + e.type).toLowerCase().includes(q))
+      .filter(e => !q || (e.text + ' ' + e.source + ' ' + e.topics.join(' ') + ' ' + e.type + ' ' + (e.link || '') + ' ' + (e.file ? e.file.name : '')).toLowerCase().includes(q))
       .sort((a,b) => b.created - a.created);
     const list = $('cpList'); list.innerHTML = '';
     const grid = $('cpGrid'); grid.innerHTML = '';
@@ -1426,17 +1535,19 @@ textarea.cc-small{min-height:5rem}
   }
   function resetCpForm(){
     cpEditing = null; $('cpText').value=''; $('cpSource').value=''; $('cpTopicsIn').value='';
-    cpImg = null; cpImgChanged = false; showCpPreview();
+    cpImg = null; cpImgChanged = false; cpFile = null; cpThumb = null; cpFileChanged = false; $('cpLink').value = ''; showCpPreview();
     $('cpSave').textContent = 'Add block'; $('cpFormTitle').textContent = 'Add a block';
-    if(cpType === 'Image'){ cpType = 'Quote'; renderCpTypes(); }
+    if(MEDIA_TYPES.includes(cpType)){ cpType = 'Quote'; renderCpTypes(); }
     renderCpSuggest();
   }
   function startEdit(id){
     const e = state.commonplace.find(x => x.id === id); if(!e) return;
     cpEditing = id; cpType = e.type;
     $('cpText').value = e.text; $('cpSource').value = e.source; $('cpTopicsIn').value = e.topics.join(', ');
-    cpImg = null; cpImgChanged = false; showCpPreview();
+    cpImg = null; cpImgChanged = false; cpFile = e.file ? { ...e.file } : null; cpThumb = null; cpFileChanged = false;
+    $('cpLink').value = e.link || ''; showCpPreview();
     if(e.img) getImg(e.img).then(src => { if(cpEditing === id){ cpImg = src || null; showCpPreview(); } });
+    if(e.thumb) getImg(e.thumb).then(src => { if(cpEditing === id){ cpThumb = src || null; showCpPreview(); } });
     $('cpSave').textContent = 'Save changes'; $('cpFormTitle').textContent = 'Edit block';
     renderCpTypes(); renderCpSuggest(); $('cpFormMsg').textContent = '';
     if(!$('cpDialog').open) $('cpDialog').showModal();
@@ -1444,8 +1555,10 @@ textarea.cc-small{min-height:5rem}
   }
   $('cpSave').addEventListener('click', async ()=>{
     const text = $('cpText').value.trim();
-    if(!text && !cpImg){ $('cpFormMsg').textContent = 'Write something or add a photo first.'; $('cpText').focus(); return; }
-    const data = { text, type: cpType, source: $('cpSource').value.trim(), topics: parseTopics($('cpTopicsIn').value) };
+    const link = normUrl($('cpLink').value);
+    if(link === null){ $('cpFormMsg').textContent = 'That link doesn\u2019t look like a web address. Paste the full link, like https://example.com.'; $('cpLink').focus(); return; }
+    if(!text && !cpImg && !cpFile && !link){ $('cpFormMsg').textContent = 'Write something, add a photo or file, or paste a link first.'; $('cpText').focus(); return; }
+    const data = { text, type: cpType, source: $('cpSource').value.trim(), topics: parseTopics($('cpTopicsIn').value), link };
     let entry;
     if(cpEditing){ entry = state.commonplace.find(x => x.id === cpEditing); Object.assign(entry, data); }
     else { entry = { id: Date.now().toString(36) + Math.random().toString(36).slice(2,6), created: Date.now(), ...data }; state.commonplace.push(entry); }
@@ -1454,6 +1567,18 @@ textarea.cc-small{min-height:5rem}
         if(entry.img){ await delImg(entry.img); delete entry.img; }
         if(cpImg){ entry.img = 'img-' + entry.id + '-' + Date.now().toString(36); await putImg(entry.img, cpImg); }
       }catch(err){ say('Couldn\u2019t save the photo. Your browser storage may be full.'); }
+    }
+    if(cpFileChanged){
+      try{
+        if(entry.file){ await delImg(entry.file.id); delete entry.file; }
+        if(entry.thumb){ await delImg(entry.thumb); delete entry.thumb; }
+        if(cpFile && cpFile.data){
+          const stamp = Date.now().toString(36);
+          const fid = 'file-' + entry.id + '-' + stamp; await putImg(fid, cpFile.data);
+          entry.file = { id: fid, name: cpFile.name, mime: cpFile.mime, size: cpFile.size, kind: cpFile.kind };
+          if(cpThumb){ entry.thumb = 'thumb-' + entry.id + '-' + stamp; await putImg(entry.thumb, cpThumb); }
+        }
+      }catch(err){ $('cpFormMsg').textContent = 'Couldn\u2019t save the file. Your browser storage may be full.'; return; }
     }
     say(cpEditing ? 'Changes saved' : 'Block added');
     persist(); resetCpForm(); $('cpDialog').close(); renderCommonplace();
@@ -1468,20 +1593,51 @@ textarea.cc-small{min-height:5rem}
     if(!confirm('Delete this block from your book?')) return false;
     state.commonplace = state.commonplace.filter(x => x.id !== e.id);
     if(e.img) delImg(e.img);
+    if(e.file) delImg(e.file.id);
+    if(e.thumb) delImg(e.thumb);
     if(cpEditing === e.id) resetCpForm();
     persist(); renderCommonplace(); say('Block deleted');
     return true;
   }
-  const captionOf = e => e.img ? (e.text || e.source || e.type) : (e.source || e.type);
+  const captionOf = e => e.img ? (e.text || e.source || e.type)
+    : e.file ? (e.text || e.file.name) : e.link ? (e.text || domainOf(e.link)) : (e.source || e.type);
   function blockTile(e){
     const w = document.createElement('div'); w.className = 'blk-wrap';
-    const b = document.createElement('button'); b.className = 'blk ' + (e.img ? 'is-img' : 'is-txt');
-    b.setAttribute('aria-label', 'Open block: ' + (e.text ? e.text.slice(0,80) : 'photo'));
-    if(e.img){
-      const im = document.createElement('img'); im.alt = e.text || 'Photo from my commonplace book'; im.loading = 'lazy';
-      getImg(e.img).then(src => { if(src) im.src = src; });
-      b.appendChild(im);
+    const b = document.createElement('button');
+    const label = e.text ? e.text.slice(0,80) : e.file ? e.file.name : e.link ? domainOf(e.link) : 'photo';
+    b.setAttribute('aria-label', `Open ${e.type.toLowerCase()} block: ${label}`);
+    const badge = t => { const s = document.createElement('span'); s.className = 'badge'; s.textContent = t; b.appendChild(s); };
+    const yt = !e.img && !e.file && e.link ? ytId(e.link) : null;
+    if(e.img || (e.file && e.thumb) || yt){
+      b.className = 'blk is-img';
+      const im = document.createElement('img'); im.alt = e.text || label; im.loading = 'lazy'; b.appendChild(im);
+      if(e.img) getImg(e.img).then(src => { if(src) im.src = src; });
+      else if(e.thumb) getImg(e.thumb).then(src => { if(src) im.src = src; });
+      else {
+        im.onerror = () => { b.innerHTML = ''; b.className = 'blk is-file is-link';
+          const dm = document.createElement('span'); dm.className = 'ldom'; dm.textContent = domainOf(e.link); b.appendChild(dm);
+          if(e.text){ const t = document.createElement('span'); t.className = 'fname'; t.textContent = e.text; b.appendChild(t); }
+          badge('\u25B6 Video'); };
+        im.src = `https://i.ytimg.com/vi/${yt}/hqdefault.jpg`;
+      }
+      if(e.file && e.file.kind === 'video' || yt) badge('\u25B6 Video');
+      if(e.file && e.file.kind === 'pdf') badge('PDF');
+    } else if(e.file){
+      b.className = 'blk is-file';
+      const ic = document.createElement('span'); ic.className = e.file.kind === 'audio' ? 'aicon' : 'ficon';
+      ic.textContent = e.file.kind === 'audio' ? '\u266B' : extOf(e.file.name); ic.setAttribute('aria-hidden','true');
+      const nm = document.createElement('span'); nm.className = 'fname'; nm.textContent = e.file.name;
+      b.append(ic, nm);
+    } else if(e.link){
+      b.className = 'blk is-file is-link';
+      const fav = document.createElement('img'); fav.className = 'fav'; fav.alt = ''; fav.loading = 'lazy';
+      fav.src = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domainOf(e.link))}&sz=64`;
+      fav.onerror = () => fav.remove();
+      const dm = document.createElement('span'); dm.className = 'ldom'; dm.textContent = domainOf(e.link);
+      b.append(fav, dm);
+      if(e.text){ const t = document.createElement('span'); t.className = 'fname'; t.textContent = e.text; b.appendChild(t); }
     } else {
+      b.className = 'blk is-txt';
       const p = document.createElement('p'); p.textContent = e.text; if(e.type === 'Quote') p.className = 'is-quote';
       b.appendChild(p);
     }
@@ -1496,6 +1652,34 @@ textarea.cc-small{min-height:5rem}
       const im = document.createElement('img'); im.alt = e.text || 'Photo from my commonplace book';
       getImg(e.img).then(src => { if(src) im.src = src; }); c.appendChild(im);
     }
+    if(e.file){
+      const f = e.file, holder = document.createElement('div'); holder.className = 'bd-media'; c.appendChild(holder);
+      const dl = document.createElement('a'); dl.className = 'btn ghost bd-dl'; dl.textContent = 'Download ' + f.name; dl.download = f.name;
+      getImg(f.id).then(data => data && toObjectURL(data)).then(url => {
+        if(!url){ holder.textContent = 'This file couldn\u2019t be found in this browser.'; return; }
+        bdUrls.push(url); dl.href = url;
+        if(f.kind === 'video'){ const v = document.createElement('video'); v.controls = true; v.playsInline = true; v.src = url; holder.appendChild(v); }
+        else if(f.kind === 'audio'){ const a = document.createElement('audio'); a.controls = true; a.src = url; holder.append(Object.assign(document.createElement('span'),{className:'aicon big', textContent:'\u266B'}), a); }
+        else if(f.kind === 'pdf'){ const fr = document.createElement('iframe'); fr.className = 'bd-pdf'; fr.title = f.name; fr.src = url; holder.appendChild(fr); }
+        else { holder.append(Object.assign(document.createElement('span'),{className:'ficon big', textContent: extOf(f.name)}),
+                 Object.assign(document.createElement('p'),{className:'fname', textContent: `${f.name}, ${fmtSize(f.size)}`})); }
+        holder.appendChild(dl);
+      });
+    } else if(e.link && !e.img){
+      const yt = ytId(e.link), vm = vimeoId(e.link);
+      if(yt || vm){
+        const fr = document.createElement('iframe'); fr.className = 'bd-embed'; fr.title = e.text || 'Video';
+        fr.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture; fullscreen'; fr.allowFullscreen = true;
+        fr.src = yt ? `https://www.youtube-nocookie.com/embed/${yt}` : `https://player.vimeo.com/video/${vm}`;
+        c.appendChild(fr);
+      } else {
+        const card = document.createElement('div'); card.className = 'bd-linkcard';
+        const fav = document.createElement('img'); fav.alt = ''; fav.src = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domainOf(e.link))}&sz=128`; fav.onerror = () => fav.remove();
+        const dm = document.createElement('p'); dm.className = 'ldom'; dm.textContent = domainOf(e.link);
+        const a = document.createElement('a'); a.className = 'btn save-btn'; a.href = e.link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Open link';
+        card.append(fav, dm, a); c.appendChild(card);
+      }
+    }
     if(e.text){ const p = document.createElement('p'); p.className = 'bd-text' + (e.type === 'Quote' ? ' is-quote' : ''); p.textContent = e.text; c.appendChild(p); }
     const m = $('bdMeta'); m.innerHTML = '';
     const row = (label, value) => {
@@ -1507,6 +1691,8 @@ textarea.cc-small{min-height:5rem}
       m.appendChild(d);
     };
     row('Kind', e.type);
+    if(e.link){ const a = document.createElement('a'); a.href = e.link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = e.link; a.className = 'bd-url'; row('Link', a); }
+    if(e.file) row('File', `${e.file.name}, ${fmtSize(e.file.size)}`);
     if(e.source) row('Source', e.source);
     row('Added', new Date(e.created).toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'}));
     if(e.topics.length){
@@ -1524,6 +1710,7 @@ textarea.cc-small{min-height:5rem}
     $('blockDialog').showModal();
   }
   $('bdClose').addEventListener('click', ()=> $('blockDialog').close());
+  $('blockDialog').addEventListener('close', ()=>{ $('bdContent').innerHTML = ''; bdUrls.forEach(u => URL.revokeObjectURL(u)); bdUrls = []; });
   $('blockDialog').addEventListener('click', ev => { if(ev.target === $('blockDialog')) $('blockDialog').close(); });
   $('cpDialog').addEventListener('click', ev => { if(ev.target === $('cpDialog')) $('cpDialog').close(); });
   $('cpDialog').addEventListener('close', ()=>{ if(cpEditing) resetCpForm(); $('cpFormMsg').textContent = ''; });
