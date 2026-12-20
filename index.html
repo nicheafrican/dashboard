@@ -543,6 +543,8 @@ textarea.cc-small{min-height:5rem}
 .cp-match button{border:1.5px solid #76DAD3;background:#fff;border-radius:999px;padding:.15rem .65rem;cursor:pointer;font-size:.82rem;color:#000}
 .cp-match button[aria-pressed="true"]{background:#CAEB8D;border-color:#000;font-weight:600}
 .cp-tip{margin:.55rem 0 0;font-size:.8rem}
+.bd-music{width:100%;border:0;border-radius:12px;overflow:hidden;display:block;margin-bottom:.8rem}
+.blk.is-music img{object-fit:cover;border-radius:8px}
 </style>
 </head>
 <body>
@@ -1367,7 +1369,7 @@ textarea.cc-small{min-height:5rem}
 
   // ---- Files and links for the Commonplace book ----
   const FILE_LIMIT_MB = { video:60, audio:60, pdf:25, doc:25 };
-  const MEDIA_TYPES = ['Image','Link','Document','Video','Audio'];
+  const MEDIA_TYPES = ['Image','Link','Document','Video','Audio','Music'];
   const kindOf = f => { const t = f.type || '', n = f.name.toLowerCase();
     if(t.startsWith('image/')) return 'image'; if(t.startsWith('video/')) return 'video'; if(t.startsWith('audio/')) return 'audio';
     if(t === 'application/pdf' || n.endsWith('.pdf')) return 'pdf'; return 'doc'; };
@@ -1422,7 +1424,41 @@ textarea.cc-small{min-height:5rem}
   const vimeoId = u => { const m = /vimeo\.com\/(?:video\/)?(\d+)/.exec(u || ''); return m ? m[1] : null; };
   let cpFile = null, cpThumb = null, cpFileChanged = false, bdUrls = [];
 
-  const CP_TYPES = ['Quote','Idea','Observation','Word','Question','Image','Link','Document','Video','Audio'];
+  // ---- Apple Music links: album covers and players ----
+  function amInfo(u){
+    const m = /(?:music|itunes)\.apple\.com\/(?:([a-z]{2})\/)?(album|song|playlist|artist|music-video|station)\/(?:[^/?#]+\/)?(?:id)?([^/?#]+)/i.exec(u || '');
+    if(!m) return null;
+    let songId = null; try{ songId = new URL(u).searchParams.get('i'); }catch(e){}
+    return { country: (m[1] || 'us').toLowerCase(), kind: m[2].toLowerCase(), id: m[3], songId };
+  }
+  const amEmbed = u => u.replace(/^https?:\/\/(?:www\.|geo\.|embed\.)?(?:music|itunes)\.apple\.com/i, 'https://embed.music.apple.com');
+  function jsonp(url){
+    return new Promise((res, rej) => {
+      const cb = 'am_' + Date.now() + Math.random().toString(36).slice(2,7), sc = document.createElement('script');
+      const clean = () => { delete window[cb]; sc.remove(); };
+      window[cb] = d => { clean(); res(d); };
+      sc.onerror = () => { clean(); rej(new Error('failed')); };
+      sc.src = url + '&callback=' + cb; document.head.appendChild(sc);
+      setTimeout(() => { if(window[cb]){ clean(); rej(new Error('timeout')); } }, 8000);
+    });
+  }
+  const amTried = new Set();
+  function ensureMusic(e){
+    if(!e.link || e.music || amTried.has(e.id)) return;
+    const a = amInfo(e.link); if(!a || !['album','song','music-video'].includes(a.kind)) return;
+    amTried.add(e.id);
+    const id = encodeURIComponent(a.songId || a.id);
+    jsonp(`https://itunes.apple.com/lookup?id=${id}&country=${a.country}`)
+      .then(d => (d && d.results && d.results.length) ? d : jsonp(`https://itunes.apple.com/lookup?id=${id}`))
+      .then(d => {
+      const r = d && d.results && d.results.find(x => x.artworkUrl100); if(!r) return;
+      e.music = { title: r.trackName || r.collectionName || '', album: r.collectionName || '', artist: r.artistName || '',
+        art: (r.artworkUrl100 || '').replace(/\/\d+x\d+bb\./, '/600x600bb.'), song: !!(a.songId || a.kind === 'song') };
+      persist(); renderCpList();
+    }).catch(() => amTried.delete(e.id));
+  }
+
+  const CP_TYPES = ['Quote','Idea','Observation','Word','Question','Image','Link','Document','Video','Audio','Music'];
   let cpImg = null, cpImgChanged = false;
   function showCpPreview(){
     $('cpPreview').hidden = !cpImg && !cpFile;
@@ -1453,7 +1489,10 @@ textarea.cc-small{min-height:5rem}
     }catch(err){ msg.textContent = 'That file couldn\u2019t be read. Try saving it again and choosing it once more.'; }
   });
   $('cpPhotoRemove').addEventListener('click', ()=>{ cpImg = null; cpFile = null; cpThumb = null; cpImgChanged = cpFileChanged = true; showCpPreview(); });
-  $('cpLink').addEventListener('input', ()=>{ if($('cpLink').value.trim() && !cpImg && !cpFile && !$('cpText').value.trim() && cpType === 'Quote'){ cpType = 'Link'; renderCpTypes(); } });
+  $('cpLink').addEventListener('input', ()=>{
+    const v = $('cpLink').value.trim();
+    if(v && !cpImg && !cpFile && !$('cpText').value.trim() && ['Quote','Link','Music'].includes(cpType)){ cpType = amInfo(normUrl(v) || '') ? 'Music' : 'Link'; renderCpTypes(); }
+  });
   $('lightboxClose').addEventListener('click', ()=> $('lightbox').close());
   $('lightbox').addEventListener('click', e => { if(e.target === $('lightbox')) $('lightbox').close(); });
   let cpType = 'Quote', cpEditing = null, cpFilters = [], cpMatchAll = false, cpQuery = '', cpRandomId = null;
@@ -1606,8 +1645,15 @@ textarea.cc-small{min-height:5rem}
     $('cpText').focus();
   }
   $('cpSave').addEventListener('click', async ()=>{
+    let link = normUrl($('cpLink').value);
+    if(!$('cpLink').value.trim()){
+      const found = /https?:\/\/\S+/i.exec($('cpText').value);
+      if(found && (amInfo(found[0]) || $('cpText').value.trim() === found[0])){
+        link = found[0]; $('cpText').value = $('cpText').value.replace(found[0], '').trim();
+        if(amInfo(link)) cpType = 'Music'; else if(cpType === 'Quote') cpType = 'Link';
+      }
+    }
     const text = $('cpText').value.trim();
-    const link = normUrl($('cpLink').value);
     if(link === null){ $('cpFormMsg').textContent = 'That link doesn\u2019t look like a web address. Paste the full link, like https://example.com.'; $('cpLink').focus(); return; }
     if(!text && !cpImg && !cpFile && !link){ $('cpFormMsg').textContent = 'Write something, add a photo or file, or paste a link first.'; $('cpText').focus(); return; }
     const data = { text, type: cpType, source: $('cpSource').value.trim(), topics: parseTopics($('cpTopicsIn').value), link };
@@ -1633,6 +1679,7 @@ textarea.cc-small{min-height:5rem}
       }catch(err){ $('cpFormMsg').textContent = 'Couldn\u2019t save the file. Your browser storage may be full.'; return; }
     }
     say(cpEditing ? 'Changes saved' : 'Block added');
+    if(entry.link && amInfo(entry.link)){ if(entry.music && entry.musicFor !== entry.link) delete entry.music; entry.musicFor = entry.link; amTried.delete(entry.id); ensureMusic(entry); }
     persist(); resetCpForm(); $('cpDialog').close(); renderCommonplace();
   });
   $('cpCancel').addEventListener('click', ()=>{ resetCpForm(); $('cpDialog').close(); });
@@ -1653,15 +1700,33 @@ textarea.cc-small{min-height:5rem}
     return true;
   }
   const captionOf = e => e.img ? (e.text || e.source || e.type)
-    : e.file ? (e.text || e.file.name) : e.link ? (e.text || domainOf(e.link)) : (e.source || e.type);
+    : e.file ? (e.text || e.file.name)
+    : e.link ? (e.text || (e.music ? `${e.music.title}, ${e.music.artist}` : amInfo(e.link) ? 'Apple Music' : domainOf(e.link))) : (e.source || e.type);
   function blockTile(e){
     const w = document.createElement('div'); w.className = 'blk-wrap';
     const b = document.createElement('button');
-    const label = e.text ? e.text.slice(0,80) : e.file ? e.file.name : e.link ? domainOf(e.link) : 'photo';
+    const label = e.text ? e.text.slice(0,80) : e.file ? e.file.name : e.music ? `${e.music.title} by ${e.music.artist}` : e.link ? domainOf(e.link) : 'photo';
     b.setAttribute('aria-label', `Open ${e.type.toLowerCase()} block: ${label}`);
     const badge = t => { const s = document.createElement('span'); s.className = 'badge'; s.textContent = t; b.appendChild(s); };
     const yt = !e.img && !e.file && e.link ? ytId(e.link) : null;
-    if(e.img || (e.file && e.thumb) || yt){
+    const am = !e.img && !e.file && e.link ? amInfo(e.link) : null;
+    if(am) ensureMusic(e);
+    if(am && e.music && e.music.art){
+      b.className = 'blk is-img is-music';
+      const im = document.createElement('img'); im.alt = `Cover of ${e.music.album || e.music.title} by ${e.music.artist}`; im.loading = 'lazy'; im.src = e.music.art;
+      im.onerror = () => { b.innerHTML = ''; b.className = 'blk is-file is-link';
+        const ic = document.createElement('span'); ic.className = 'aicon'; ic.textContent = '\u266B'; ic.setAttribute('aria-hidden','true');
+        const t = document.createElement('span'); t.className = 'ldom'; t.textContent = e.music.title;
+        const ar = document.createElement('span'); ar.className = 'fname'; ar.textContent = e.music.artist;
+        b.append(ic, t, ar); };
+      b.appendChild(im); badge('\u266B Apple Music');
+    } else if(am){
+      b.className = 'blk is-file is-link';
+      const ic = document.createElement('span'); ic.className = 'aicon'; ic.textContent = '\u266B'; ic.setAttribute('aria-hidden','true');
+      const dm = document.createElement('span'); dm.className = 'ldom'; dm.textContent = 'Apple Music';
+      b.append(ic, dm);
+      if(e.text){ const t = document.createElement('span'); t.className = 'fname'; t.textContent = e.text; b.appendChild(t); }
+    } else if(e.img || (e.file && e.thumb) || yt){
       b.className = 'blk is-img';
       const im = document.createElement('img'); im.alt = e.text || label; im.loading = 'lazy'; b.appendChild(im);
       if(e.img) getImg(e.img).then(src => { if(src) im.src = src; });
@@ -1719,8 +1784,17 @@ textarea.cc-small{min-height:5rem}
         holder.appendChild(dl);
       });
     } else if(e.link && !e.img){
-      const yt = ytId(e.link), vm = vimeoId(e.link);
-      if(yt || vm){
+      const yt = ytId(e.link), vm = vimeoId(e.link), am = amInfo(e.link);
+      if(am){
+        const fr = document.createElement('iframe'); fr.className = 'bd-music';
+        fr.title = e.music ? `${e.music.title} by ${e.music.artist}` : 'Apple Music player';
+        fr.allow = 'autoplay *; encrypted-media *; fullscreen *; clipboard-write';
+        fr.setAttribute('sandbox', 'allow-forms allow-popups allow-same-origin allow-scripts allow-storage-access-by-user-activation allow-top-navigation-by-user-activation');
+        fr.style.height = (am.songId || am.kind === 'song') ? '175px' : '450px';
+        fr.src = amEmbed(e.link); c.appendChild(fr);
+        const a = document.createElement('a'); a.className = 'btn save-btn bd-dl'; a.href = e.link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Open in Apple Music';
+        c.appendChild(a);
+      } else if(yt || vm){
         const fr = document.createElement('iframe'); fr.className = 'bd-embed'; fr.title = e.text || 'Video';
         fr.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture; fullscreen'; fr.allowFullscreen = true;
         fr.src = yt ? `https://www.youtube-nocookie.com/embed/${yt}` : `https://player.vimeo.com/video/${vm}`;
@@ -1744,6 +1818,7 @@ textarea.cc-small{min-height:5rem}
       m.appendChild(d);
     };
     row('Kind', e.type);
+    if(e.music){ row(e.music.song ? 'Song' : 'Album', e.music.title); row('Artist', e.music.artist); if(e.music.song && e.music.album) row('Album', e.music.album); }
     if(e.link){ const a = document.createElement('a'); a.href = e.link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = e.link; a.className = 'bd-url'; row('Link', a); }
     if(e.file) row('File', `${e.file.name}, ${fmtSize(e.file.size)}`);
     if(e.source) row('Source', e.source);
