@@ -604,6 +604,39 @@ textarea.cc-small{min-height:5rem}
 .cr-person strong{display:block;font-size:1rem}
 .cr-open{margin-left:.25rem}
 @media (max-width:600px){ .cc-row2{grid-template-columns:1fr} .cr-next-item{grid-template-columns:1fr;gap:.1rem} }
+.pt-note{margin:1rem 0 0;font-size:1rem}
+.pt-two{display:grid;grid-template-columns:1.1fr 1fr;gap:1rem;align-items:start}
+.pt-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.pt-d{aspect-ratio:1;border:2px solid transparent;background:none;border-radius:50%;cursor:pointer;font-size:.92rem;position:relative;color:#000}
+.pt-d:hover{background:#F1FBFA}
+.pt-d.period{background:#F4A6A6}
+.pt-d.period.f-light{background:#F9CFCF}
+.pt-d.period.f-heavy{background:#E77F7F;color:#000;font-weight:600}
+.pt-d.spot{box-shadow:inset 0 0 0 2px #F4A6A6}
+.pt-d.pred{border:2px dashed #E77F7F}
+.pt-d.fert{background:#DDF5F3}
+.pt-d.today{font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.pt-d.sel{outline:2px solid #000;outline-offset:1px}
+.pt-d.has-sym::after{content:'';position:absolute;left:50%;bottom:9%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:#000}
+.pt-legend{display:flex;flex-wrap:wrap;gap:.4rem 1rem;font-size:.8rem;margin:.9rem 0 0}
+.pt-legend span{display:inline-flex;align-items:center;gap:.35rem}
+.pt-legend i{width:12px;height:12px;border-radius:50%;display:inline-block}
+.lg-period{background:#F4A6A6}.lg-pred{border:2px dashed #E77F7F}.lg-fert{background:#DDF5F3;border:1px solid #76DAD3}
+.lg-sym{width:6px !important;height:6px !important;background:#000}
+.pt-day h3{margin-bottom:.4rem}
+.pt-lbl{display:block;font-size:.85rem;font-weight:600;margin:.85rem 0 .4rem}
+.pt-chips{display:flex;flex-wrap:wrap;gap:.35rem}
+.pt-chips button{border:1.5px solid #76DAD3;background:#fff;border-radius:999px;padding:.25rem .7rem;font-size:.85rem;cursor:pointer;color:#000}
+.pt-chips button[aria-checked="true"],.pt-chips button[aria-pressed="true"]{background:#CAEB8D;border-color:#000;font-weight:600}
+#ptFlow button[aria-checked="true"]:not(:first-child){background:#F4A6A6}
+textarea.pt-text{min-height:5rem;border:2px solid #76DAD3;border-radius:10px;padding:.55rem .7rem}
+.pt-saved{font-size:.85rem;margin:.4rem 0 0;min-height:1.2em}
+.pt-foot{font-size:.82rem;opacity:.75;margin:1rem 0 0;line-height:1.5}
+@media (max-width:760px){ .pt-two{grid-template-columns:1fr} }
+#ptStats{grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:.6rem}
+#ptStats .ins-card{padding:.8rem .9rem}
+#ptStats .v{font-size:1.35rem}
+#ptStats .l{font-size:.78rem}
 </style>
 </head>
 <body>
@@ -1073,6 +1106,48 @@ textarea.cc-small{min-height:5rem}
     </dialog>
   </section>
 
+  <section data-page="period">
+    <div class="ch-head">
+      <h2 tabindex="-1" class="ch-title">Period tracker</h2>
+      <button class="btn save-btn" id="ptStart">My period started today</button>
+    </div>
+    <div class="ins-cards" id="ptStats"></div>
+    <p class="pt-note" id="ptStatus" aria-live="polite"></p>
+    <div class="pt-two">
+      <section class="ins-panel pt-cal">
+        <div class="cal-head">
+          <button id="ptPrev" aria-label="Previous month">&lsaquo;</button>
+          <h3 id="ptMonth"></h3>
+          <button id="ptNext" aria-label="Next month">&rsaquo;</button>
+        </div>
+        <div class="pt-grid" id="ptGrid"></div>
+        <p class="pt-legend" aria-hidden="true">
+          <span><i class="lg-period"></i>Period</span>
+          <span><i class="lg-pred"></i>Predicted</span>
+          <span><i class="lg-fert"></i>Fertile window (estimate)</span>
+          <span><i class="lg-sym"></i>Symptoms logged</span>
+        </p>
+      </section>
+      <section class="ins-panel pt-day" aria-labelledby="ptDayTitle">
+        <h3 id="ptDayTitle"></h3>
+        <p class="pt-lbl" id="ptFlowLbl">Flow</p>
+        <div class="pt-chips" id="ptFlow" role="radiogroup" aria-labelledby="ptFlowLbl"></div>
+        <p class="pt-lbl" id="ptSymLbl">Symptoms</p>
+        <div class="pt-chips" id="ptSym" role="group" aria-labelledby="ptSymLbl"></div>
+        <p class="pt-lbl" id="ptMoodLbl">Mood</p>
+        <div class="pt-chips" id="ptMood" role="radiogroup" aria-labelledby="ptMoodLbl"></div>
+        <label class="pt-lbl" for="ptNote">Note</label>
+        <textarea id="ptNote" class="text pt-text" placeholder="Anything worth remembering about today"></textarea>
+        <p class="pt-saved" id="ptSaved" aria-live="polite"></p>
+      </section>
+    </div>
+    <section class="ins-panel">
+      <h3>Cycle history</h3>
+      <div id="ptHistory"></div>
+    </section>
+    <p class="pt-foot">Predictions are estimates based on your past cycles, so don't rely on them for birth control. If your cycles change a lot, are very painful, or stop, it's worth checking in with a doctor or your campus health center. Everything on this page is saved only on this laptop.</p>
+  </section>
+
   <section data-page="year">
     <h2 tabindex="-1">My year</h2>
     <p class="streak" id="streak"></p>
@@ -1105,6 +1180,7 @@ textarea.cc-small{min-height:5rem}
     {id:'harada',  name:'Harada'},
     {id:'content', name:'Content creation'},
     {id:'career',  name:'Career search'},
+    {id:'period',  name:'Period tracker'},
     {id:'year',    name:'My year'}
   ];
   const KEY = 'daily-checkin-v1';
@@ -1406,7 +1482,7 @@ textarea.cc-small{min-height:5rem}
         const data = JSON.parse(r.result);
         if(!data || typeof data.days !== 'object') throw new Error();
         if(!confirm('Replace your current check-ins with this file?')) return;
-        state = { habits: Array.isArray(data.habits) ? data.habits : [], days: data.days, paused: (data.paused && typeof data.paused === 'object') ? data.paused : {}, breakSeeded: true, weekly: (data.weekly && Array.isArray(data.weekly.items)) ? data.weekly : { items:[], done:{} }, weeklySeeded: true, weekMon: !!data.weekMon, wins: (data.wins && typeof data.wins === 'object') ? data.wins : {}, harada: data.harada, commonplace: Array.isArray(data.commonplace) ? data.commonplace : [], seeded: true, jobs: Array.isArray(data.jobs) ? data.jobs : [], people: Array.isArray(data.people) ? data.people : [], jobGoal: data.jobGoal || 5, prompts: (data.prompts && typeof data.prompts === 'object') ? data.prompts : {}, promptOrder: data.promptOrder, content: Array.isArray(data.content) ? data.content : [], followers: Array.isArray(data.followers) ? data.followers : [], events: (data.events && typeof data.events === 'object') ? data.events : {} };
+        state = { habits: Array.isArray(data.habits) ? data.habits : [], days: data.days, paused: (data.paused && typeof data.paused === 'object') ? data.paused : {}, breakSeeded: true, weekly: (data.weekly && Array.isArray(data.weekly.items)) ? data.weekly : { items:[], done:{} }, weeklySeeded: true, weekMon: !!data.weekMon, wins: (data.wins && typeof data.wins === 'object') ? data.wins : {}, harada: data.harada, commonplace: Array.isArray(data.commonplace) ? data.commonplace : [], seeded: true, period: (data.period && data.period.days) ? data.period : { days: {} }, jobs: Array.isArray(data.jobs) ? data.jobs : [], people: Array.isArray(data.people) ? data.people : [], jobGoal: data.jobGoal || 5, prompts: (data.prompts && typeof data.prompts === 'object') ? data.prompts : {}, promptOrder: data.promptOrder, content: Array.isArray(data.content) ? data.content : [], followers: Array.isArray(data.followers) ? data.followers : [], events: (data.events && typeof data.events === 'object') ? data.events : {} };
         fixHarada(); persist();
         if(data.images && typeof data.images === 'object') Promise.all(Object.entries(data.images).map(([k,v]) => putImg(k, v))).then(()=> renderCommonplace());
         renderAll(); say('Imported');
@@ -3119,7 +3195,138 @@ textarea.cc-small{min-height:5rem}
   $('crSearch').addEventListener('input', e => { crQuery = e.target.value.trim().toLowerCase(); renderCareer(); });
   [['crTabBoard','board'],['crTabTable','table'],['crTabPeople','people']].forEach(([id,v]) => $(id).addEventListener('click', ()=>{ state.crView = v; persist(); renderCareer(); }));
 
-  function renderAll(){ renderCareer(); renderPrompt(); renderHome(); renderContent(); renderHeader(); renderForm(); renderYear(); renderHarada(); renderCommonplace(); renderCalendar(); renderTracker(); }
+  // ---- Period tracker ----
+  const PT_FLOWS = ['Spotting','Light','Medium','Heavy'];
+  const PT_SYMS = ['Cramps','Headache','Bloating','Back pain','Fatigue','Tender breasts','Acne','Cravings','Nausea','Trouble sleeping'];
+  const PT_MOODS = ['Calm','Happy','Energetic','Sensitive','Irritable','Sad','Anxious'];
+  if(!state.period || typeof state.period !== 'object' || !state.period.days) state.period = { days: {} };
+  let ptSel = todayKey, ptMonthD = new Date(today.getFullYear(), today.getMonth(), 1);
+  const addDays = (k, n) => { const d = fromKey(k); d.setDate(d.getDate() + n); return keyOf(d); };
+  const isPeriod = k => { const d = state.period.days[k]; return !!(d && ['Light','Medium','Heavy'].includes(d.flow)); };
+  function cycles(){
+    const keys = Object.keys(state.period.days).filter(isPeriod).sort();
+    const periods = [];
+    keys.forEach(k => {
+      const last = periods[periods.length-1];
+      if(last && daysBetween(last.end, k) <= 2) last.end = k; else periods.push({ start: k, end: k });
+    });
+    periods.forEach((p, i) => { p.len = daysBetween(p.start, p.end) + 1; if(periods[i+1]) p.cycle = daysBetween(p.start, periods[i+1].start); });
+    const cl = periods.map(p => p.cycle).filter(c => c >= 15 && c <= 60).slice(-6);
+    const pl = periods.map(p => p.len).slice(-6);
+    const avgCycle = cl.length ? Math.round(cl.reduce((a,b) => a+b, 0) / cl.length) : 28;
+    const avgLen = pl.length ? Math.round(pl.reduce((a,b) => a+b, 0) / pl.length) : 5;
+    const last = periods[periods.length-1] || null;
+    let next = last ? addDays(last.start, avgCycle) : null;
+    return { periods, avgCycle, avgLen, last, next, personal: cl.length > 0 };
+  }
+  function predictions(c){
+    const pred = new Set(), fert = new Set();
+    if(!c.last) return { pred, fert };
+    let start = c.next;
+    // If today is already past the predicted day, keep the prediction on the predicted day; also show the following cycles
+    for(let n=0;n<3;n++){
+      const s = addDays(c.last.start, c.avgCycle * (n+1));
+      for(let i=0;i<c.avgLen;i++){ const k = addDays(s, i); if(!isPeriod(k)) pred.add(k); }
+      const ov = addDays(s, -14);
+      for(let i=-5;i<=1;i++) fert.add(addDays(ov, i));
+    }
+    return { pred, fert, start };
+  }
+  function renderPeriod(){
+    const c = cycles(), P = predictions(c);
+    // Stats
+    let cycleDay = '\u2014', until = '\u2014';
+    if(c.last){
+      cycleDay = String(daysBetween(c.last.start, todayKey) + 1);
+      const d = daysBetween(todayKey, c.next);
+      until = isPeriod(todayKey) ? 'Today' : d > 0 ? `${d} day${d===1?'':'s'}` : d === 0 ? 'Today' : `${-d} late`;
+    }
+    const stats = [['Cycle day', cycleDay], ['Next period', until], ['Average cycle', `${c.avgCycle} days`], ['Average period', `${c.avgLen} days`],
+      ['Last period started', c.last ? crDate(c.last.start) : '\u2014']];
+    const st = $('ptStats'); st.innerHTML = '';
+    stats.forEach(([l,v]) => { const d = document.createElement('div'); d.className = 'ins-card';
+      d.innerHTML = '<span class="v"></span><span class="l"></span>'; d.querySelector('.v').textContent = v; d.querySelector('.l').textContent = l; st.appendChild(d); });
+    let status = '';
+    if(!c.last) status = 'Log your period days on the calendar, or tap "My period started today". Predictions start after your first logged period.';
+    else {
+      const d = daysBetween(todayKey, c.next);
+      status = isPeriod(todayKey) ? `You're on day ${daysBetween(c.periods[c.periods.length-1].start, todayKey) + 1} of your period.`
+        : d > 0 ? `Your next period is expected around ${fromKey(c.next).toLocaleDateString(undefined,{weekday:'long', month:'long', day:'numeric'})}.`
+        : d === 0 ? 'Your period is expected today.'
+        : `Your period was expected ${-d} day${d===-1?'':'s'} ago. Cycles often shift by a few days, especially with stress or travel.`;
+      if(!c.personal) status += ' This uses a typical 28-day cycle until you have logged two periods.';
+    }
+    $('ptStatus').textContent = status;
+
+    // Calendar
+    $('ptMonth').textContent = ptMonthD.toLocaleDateString(undefined,{month:'long', year:'numeric'});
+    const g = $('ptGrid'); g.innerHTML = '';
+    for(let i=0;i<7;i++){ const w = document.createElement('div'); w.className = 'cal-wd'; w.setAttribute('aria-hidden','true');
+      w.textContent = new Date(2023,0,1+i).toLocaleDateString(undefined,{weekday:'short'}); g.appendChild(w); }
+    for(let i=0;i<ptMonthD.getDay();i++) g.appendChild(document.createElement('div'));
+    const days = new Date(ptMonthD.getFullYear(), ptMonthD.getMonth()+1, 0).getDate();
+    for(let i=1;i<=days;i++){
+      const date = new Date(ptMonthD.getFullYear(), ptMonthD.getMonth(), i), k = keyOf(date), e = state.period.days[k];
+      const b = document.createElement('button'); b.className = 'pt-d'; b.textContent = i;
+      const marks = [];
+      if(isPeriod(k)){ b.classList.add('period', 'f-' + e.flow.toLowerCase()); marks.push('period, ' + e.flow.toLowerCase() + ' flow'); }
+      else if(e && e.flow === 'Spotting'){ b.classList.add('spot'); marks.push('spotting'); }
+      else if(P.pred.has(k) && k >= todayKey){ b.classList.add('pred'); marks.push('predicted period'); }
+      else if(P.fert.has(k) && k >= todayKey){ b.classList.add('fert'); marks.push('estimated fertile window'); }
+      if(e && ((e.symptoms && e.symptoms.length) || e.mood || e.note)){ b.classList.add('has-sym'); marks.push('notes logged'); }
+      if(k === todayKey) b.classList.add('today');
+      if(k === ptSel) b.classList.add('sel');
+      b.setAttribute('aria-label', longDate(date) + (marks.length ? ', ' + marks.join(', ') : ''));
+      b.setAttribute('aria-pressed', k === ptSel);
+      b.addEventListener('click', ()=>{ ptSel = k; renderPeriod(); });
+      g.appendChild(b);
+    }
+
+    // Day editor
+    const e = state.period.days[ptSel] || {};
+    $('ptDayTitle').textContent = ptSel === todayKey ? 'Today' : fromKey(ptSel).toLocaleDateString(undefined,{weekday:'long', month:'long', day:'numeric'});
+    const chips = (id, list, isOn, onClick, radio) => {
+      const w = $(id); w.innerHTML = '';
+      list.forEach(x => { const b = document.createElement('button'); b.textContent = x;
+        if(radio){ b.setAttribute('role','radio'); b.setAttribute('aria-checked', isOn(x)); } else b.setAttribute('aria-pressed', isOn(x));
+        b.addEventListener('click', ()=> onClick(x)); w.appendChild(b); });
+    };
+    chips('ptFlow', ['None', ...PT_FLOWS], x => (e.flow || 'None') === x, x => ptUpdate(d => d.flow = x === 'None' ? '' : x), true);
+    chips('ptSym', PT_SYMS, x => (e.symptoms || []).includes(x), x => ptUpdate(d => { d.symptoms = d.symptoms || []; d.symptoms = d.symptoms.includes(x) ? d.symptoms.filter(y => y !== x) : [...d.symptoms, x]; }));
+    chips('ptMood', PT_MOODS, x => e.mood === x, x => ptUpdate(d => d.mood = d.mood === x ? '' : x), true);
+    if(document.activeElement !== $('ptNote')) $('ptNote').value = e.note || '';
+    $('ptStart').hidden = isPeriod(todayKey);
+
+    // History
+    const h = $('ptHistory'); h.innerHTML = '';
+    if(!c.periods.length){ const p = document.createElement('p'); p.className = 'ins-empty'; p.textContent = 'Your past periods will appear here once you log them.'; h.appendChild(p); }
+    else {
+      const t = document.createElement('table'); t.className = 'ins-table';
+      t.innerHTML = '<tr><th scope="col">Started</th><th scope="col">Period length</th><th scope="col">Cycle length</th></tr>';
+      c.periods.slice().reverse().slice(0, 12).forEach(p => {
+        const tr = document.createElement('tr'); tr.innerHTML = '<th scope="row"></th><td></td><td></td>';
+        tr.children[0].textContent = fromKey(p.start).toLocaleDateString(undefined,{month:'long', day:'numeric', year:'numeric'});
+        tr.children[1].textContent = `${p.len} day${p.len===1?'':'s'}`;
+        tr.children[2].textContent = p.cycle ? `${p.cycle} days` : 'Current cycle';
+        t.appendChild(tr);
+      });
+      h.appendChild(t);
+    }
+  }
+  function ptUpdate(fn, quiet){
+    const d = state.period.days[ptSel] || {}; fn(d);
+    const empty = !d.flow && !(d.symptoms && d.symptoms.length) && !d.mood && !(d.note || '').trim();
+    if(empty) delete state.period.days[ptSel]; else state.period.days[ptSel] = d;
+    persist(); $('ptSaved').textContent = 'Saved';
+    if(!quiet) renderPeriod();
+  }
+  $('ptNote').addEventListener('input', ()=> ptUpdate(d => d.note = $('ptNote').value, true));
+  $('ptNote').addEventListener('change', ()=> renderPeriod());
+  $('ptStart').addEventListener('click', ()=>{ ptSel = todayKey; ptMonthD = new Date(today.getFullYear(), today.getMonth(), 1); ptUpdate(d => { if(!['Light','Medium','Heavy'].includes(d.flow)) d.flow = 'Medium'; }); $('ptSaved').textContent = 'Logged today as a period day with medium flow. Change the flow if needed.'; });
+  $('ptPrev').addEventListener('click', ()=>{ ptMonthD = new Date(ptMonthD.getFullYear(), ptMonthD.getMonth()-1, 1); renderPeriod(); });
+  $('ptNext').addEventListener('click', ()=>{ ptMonthD = new Date(ptMonthD.getFullYear(), ptMonthD.getMonth()+1, 1); renderPeriod(); });
+
+  function renderAll(){ renderPeriod(); renderCareer(); renderPrompt(); renderHome(); renderContent(); renderHeader(); renderForm(); renderYear(); renderHarada(); renderCommonplace(); renderCalendar(); renderTracker(); }
 
 
   // ---- Roll over to the new day automatically ----
